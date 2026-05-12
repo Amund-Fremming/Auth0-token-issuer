@@ -1,15 +1,49 @@
 use std::env;
 use std::io::{self, Write};
 
+use crossterm::event::{read, Event, KeyCode, KeyModifiers};
+use crossterm::terminal::{disable_raw_mode, enable_raw_mode};
 use dotenvy::dotenv;
 use reqwest::Client;
 use serde::Deserialize;
 use serde_json::json;
 
+fn read_password() -> String {
+    enable_raw_mode().unwrap();
+    let mut password = String::new();
+    loop {
+        if let Event::Key(key) = read().unwrap() {
+            match key.code {
+                KeyCode::Enter => break,
+                KeyCode::Backspace => {
+                    if !password.is_empty() {
+                        password.pop();
+                        print!("\x08 \x08");
+                        io::stdout().flush().unwrap();
+                    }
+                }
+                KeyCode::Char(c) => {
+                    if key.modifiers.contains(KeyModifiers::CONTROL) && c == 'c' {
+                        disable_raw_mode().unwrap();
+                        println!();
+                        std::process::exit(1);
+                    }
+                    password.push(c);
+                    print!("*");
+                    io::stdout().flush().unwrap();
+                }
+                _ => {}
+            }
+        }
+    }
+    disable_raw_mode().unwrap();
+    println!();
+    password
+}
+
 #[tokio::main]
 async fn main() {
     let mut username = String::new();
-    let mut password = String::new();
 
     print!("Username: ");
     io::stdout().flush().unwrap();
@@ -18,8 +52,7 @@ async fn main() {
 
     print!("Password: ");
     io::stdout().flush().unwrap();
-    io::stdin().read_line(&mut password).unwrap();
-    let password = password.trim();
+    let password = read_password();
 
     let token = get_user_token(&username, &password).await;
 
