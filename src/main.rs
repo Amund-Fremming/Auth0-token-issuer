@@ -73,7 +73,10 @@ fn get_var(key: &str) -> String {
 }
 
 async fn get_user_token(username: &str, password: &str) -> AccessToken {
-    let client = Client::new();
+    let client = Client::builder()
+        .timeout(std::time::Duration::from_secs(60))
+        .build()
+        .unwrap();
     let url = format!("{}/oauth/token", get_var("AUTH0_DOMAIN"));
 
     let response = client
